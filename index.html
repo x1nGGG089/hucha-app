@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hucha">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Hucha</title>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--muted:#6e6e73;--red:#d70015;--accent:#0a84ff;--line:#8883}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f2f2f7;--muted:#98989d;--red:#ff453a}}
+*{box-sizing:border-box}
+body{margin:0;font:16px -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);
+  padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px);max-width:480px;margin-inline:auto}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+h1{font-size:22px;margin:0}
+h2{font-size:14px;font-weight:600;color:var(--muted);margin:0 0 4px;text-transform:uppercase;letter-spacing:.03em}
+.big{font-size:42px;font-weight:700;line-height:1.1}
+.neg{color:var(--red)}
+.muted{color:var(--muted);font-size:14px}
+label{display:block;font-size:14px;color:var(--muted);margin:8px 0 4px}
+input,select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+input[type=color]{height:48px;padding:4px}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:14px;width:100%;cursor:pointer;background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px;margin-top:8px}
+.row>*{min-width:0}
+.primary{background:var(--accent);color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.top button{width:auto;padding:8px 12px;background:var(--card)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.item small{display:block;color:var(--muted)}
+.del{width:auto;background:none;color:var(--red);padding:6px 10px}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal .card{width:100%;max-width:380px;text-align:center}
+.emoji{font-size:56px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="top"><h1>Mis gastos</h1><button id="openSettings" aria-label="Ajustes">⚙️ Ajustes</button></div>
+
+<form id="settings" class="card" hidden>
+  <h2 id="settingsTitle">Ajustes</h2>
+  <label for="sAmount">Dinero al mes (€)</label>
+  <input id="sAmount" inputmode="decimal" required>
+  <label for="sPayday">Día del mes en que cobras</label>
+  <input id="sPayday" type="number" min="1" max="31" inputmode="numeric" required>
+  <label for="sName">Nombre de la hucha</label>
+  <input id="sName" maxlength="30" required>
+  <div class="row">
+    <div style="flex:1"><label for="sIcon">Icono</label>
+      <select id="sIcon"><option>🐷</option><option>💰</option><option>🎁</option><option>🍕</option><option>✈️</option><option>🎮</option><option>👟</option><option>🛍️</option><option>⭐</option><option>🍰</option></select></div>
+    <div style="flex:1"><label for="sColor">Color</label><input id="sColor" type="color" value="#ff6b9d"></div>
+  </div>
+  <p class="muted" id="settingsNote" hidden>Si cambias el dinero o el día de cobro, la hucha guarda su saldo actual y la nueva cuota se aplica desde hoy.</p>
+  <div class="row"><button type="button" id="cancelSettings">Cancelar</button><button class="primary">Guardar</button></div>
+  <div id="backup">
+    <label>Copia de seguridad</label>
+    <div class="row"><button type="button" id="export">Exportar</button><button type="button" id="importBtn">Importar</button></div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+</form>
+
+<main id="main" hidden>
+  <section class="card">
+    <h2>Hoy puedes gastar</h2>
+    <div class="big" id="left"></div>
+    <div class="muted" id="quota"></div>
+    <div class="muted neg" id="overNote" hidden>Te has pasado: se restará de la hucha.</div>
+  </section>
+
+  <section class="card" id="piggyCard">
+    <h2 id="pName" style="color:inherit;opacity:.85"></h2>
+    <div class="big" id="pBal"></div>
+  </section>
+
+  <form class="card" id="addForm">
+    <h2>Apuntar gasto</h2>
+    <input id="amt" inputmode="decimal" placeholder="Importe (€)" aria-label="Importe" autocomplete="off">
+    <div class="row">
+      <input id="note" placeholder="Concepto (opcional)" aria-label="Concepto" maxlength="40" style="flex:2">
+      <input id="date" type="date" aria-label="Fecha" style="flex:1.3">
+    </div>
+    <div class="row">
+      <button class="primary" data-type="daily">Dinero del día</button>
+      <button id="piggyBtn" data-type="piggy">De la hucha</button>
+    </div>
+  </form>
+
+  <section class="card">
+    <h2>Gastos desde la última paga</h2>
+    <div id="list"></div>
+  </section>
+</main>
+
+<div class="modal" id="payday" hidden>
+  <div class="card" id="paydayCard">
+    <div class="emoji" id="pdIcon"></div>
+    <h1>¡Día de paga!</h1>
+    <p id="pdName" class="muted"></p>
+    <div class="big" id="pdBal"></div>
+    <p id="pdChange"></p>
+    <button class="primary" id="pdClose">Genial</button>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script>
+const KEY = 'hucha-v1';
+const $ = id => document.getElementById(id);
+const eur = c => (Math.round(c) / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+const today = () => ymd(new Date());
+const cents = v => { const n = Math.round(parseFloat(String(v).replace(',', '.')) * 100); return Number.isFinite(n) && n > 0 ? n : null; };
+// Dark text on light custom colors so the piggy stays readable.
+const ink = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) > 160 ? '#1c1c1e' : '#fff'; };
+
+let s = null;
+try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); }
+  catch { alert('No se ha podido guardar. Haz una copia de seguridad en Ajustes.'); }
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+function showSettings(first) {
+  $('settings').hidden = false;
+  $('main').hidden = first;
+  $('openSettings').hidden = first;
+  $('cancelSettings').hidden = first;
+  $('backup').hidden = false;
+  $('settingsNote').hidden = first;
+  $('settingsTitle').textContent = first ? 'Configura tu app' : 'Ajustes';
+  $('sAmount').value = s ? String(s.amount / 100).replace('.', ',') : '200';
+  $('sPayday').value = s ? s.payday : 1;
+  $('sName').value = s ? s.piggy.name : 'Hucha de caprichos';
+  $('sIcon').value = s ? s.piggy.icon : '🐷';
+  $('sColor').value = s ? s.piggy.color : '#ff6b9d';
+}
+
+$('settings').onsubmit = e => {
+  e.preventDefault();
+  const amount = cents($('sAmount').value), payday = parseInt($('sPayday').value, 10);
+  if (!amount) return alert('Pon un importe válido.');
+  if (!(payday >= 1 && payday <= 31)) return alert('El día de cobro debe estar entre 1 y 31.');
+  const t = today();
+  if (!s) s = { startDate: t, piggyBase: 0, expenses: [] };
+  else if (amount !== s.amount || payday !== s.payday) {
+    // Freeze the past with the old settings so history isn't recalculated.
+    s.piggyBase = piggyAt(s, t, t);
+    s.startDate = t;
+  }
+  Object.assign(s, { amount, payday, lastPeriod: periodOf(t, payday).start,
+    piggy: { name: $('sName').value.trim() || 'Hucha', icon: $('sIcon').value, color: $('sColor').value } });
+  save();
+  $('settings').hidden = true;
+  render();
+};
+$('openSettings').onclick = () => showSettings(false);
+$('cancelSettings').onclick = () => { $('settings').hidden = true; render(); };
+
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(s || {})], { type: 'application/json' }));
+  a.download = `hucha-${today()}.json`;
+  a.click();
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!(d.amount > 0 && d.payday >= 1 && Array.isArray(d.expenses) && d.startDate && d.piggy)) throw 0;
+    if (!confirm('Esto reemplaza todos tus datos actuales. ¿Seguir?')) return;
+    s = d; save(); $('settings').hidden = true; render();
+  } catch { alert('Ese archivo no es una copia válida.'); }
+  e.target.value = '';
+};
+
+$('addForm').onsubmit = e => {
+  e.preventDefault();
+  const type = e.submitter && e.submitter.dataset.type;
+  const amount = cents($('amt').value);
+  if (!type) return;
+  if (!amount) return alert('Pon un importe válido.');
+  const date = $('date').value || today();
+  if (date < s.startDate || date > today()) return alert('Fecha fuera de rango.');
+  s.expenses.push({ id: Date.now(), date, amount, type, note: $('note').value.trim() });
+  save();
+  $('amt').value = $('note').value = '';
+  render();
+};
+
+function render() {
+  if (!s) return showSettings(true);
+  const t = today(), p = periodOf(t, s.payday);
+  $('main').hidden = false;
+  $('openSettings').hidden = false;
+
+  const left = quota(s, t) - dailySpent(s, t);
+  $('left').textContent = eur(left);
+  $('left').classList.toggle('neg', left < 0);
+  $('overNote').hidden = left >= 0;
+  const d = daysBetween(t, p.next);
+  $('quota').textContent = `Cuota diaria ${eur(quota(s, t))} · cobras en ${d} ${d === 1 ? 'día' : 'días'}`;
+
+  const bal = piggyNow(s, t);
+  $('piggyCard').style.background = $('piggyBtn').style.background = s.piggy.color;
+  $('piggyCard').style.color = $('piggyBtn').style.color = ink(s.piggy.color);
+  $('pName').textContent = `${s.piggy.icon} ${s.piggy.name}`;
+  $('pBal').textContent = eur(bal);
+  $('piggyBtn').textContent = `${s.piggy.icon} De la hucha`;
+  $('date').value = t; $('date').max = t; $('date').min = s.startDate;
+
+  const list = $('list');
+  list.replaceChildren();
+  const items = s.expenses.filter(e => e.date >= p.start).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  if (!items.length) list.innerHTML = '<p class="muted">Aún no hay gastos.</p>';
+  for (const e of items) {
+    const row = document.createElement('div'); row.className = 'item';
+    const txt = document.createElement('div');
+    txt.textContent = `${e.type === 'piggy' ? s.piggy.icon + ' ' : ''}${e.note || (e.type === 'piggy' ? 'Capricho' : 'Gasto')}`;
+    const sub = document.createElement('small');
+    sub.textContent = `${parseDate(e.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })} · ${eur(e.amount)}`;
+    txt.append(sub); row.append(txt);
+    if (e.date >= s.startDate) {
+      const del = document.createElement('button'); del.className = 'del'; del.textContent = 'Borrar';
+      del.setAttribute('aria-label', `Borrar ${e.note || 'gasto'} de ${eur(e.amount)}`);
+      del.onclick = () => { if (confirm(`¿Borrar ${eur(e.amount)}?`)) { s.expenses = s.expenses.filter(x => x !== e); save(); render(); } };
+      row.append(del);
+    }
+    list.append(row);
+  }
+
+  if (s.lastPeriod < p.start) {
+    const prev = periodOf(addDays(p.start, -1), s.payday).start;
+    const change = piggyAt(s, p.start, p.start) - piggyAt(s, prev, prev);
+    $('paydayCard').style.borderTop = `8px solid ${s.piggy.color}`;
+    $('pdIcon').textContent = s.piggy.icon;
+    $('pdName').textContent = s.piggy.name;
+    $('pdBal').textContent = eur(bal);
+    $('pdBal').classList.toggle('neg', bal < 0);
+    $('pdChange').textContent = `Desde la última paga: ${change >= 0 ? '+' : ''}${eur(change)}`;
+    $('payday').hidden = false;
+    s.lastPeriod = p.start; save();
+  }
+}
+$('pdClose').onclick = () => $('payday').hidden = true;
+// App left open past midnight or payday: refresh when it comes back.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('settings').hidden) render(); });
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

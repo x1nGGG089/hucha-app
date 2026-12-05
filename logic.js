@@ -39,4 +39,13 @@ function piggyAt(s, daysUntil, piggyUntil) {
 // Today is still open: its leftover only lands in the piggy tomorrow, but piggy spends count now.
 const piggyNow = (s, today) => piggyAt(s, today, addDays(today, 1));
 
-if (typeof module !== 'undefined') module.exports = { ymd, addDays, daysBetween, periodOf, quota, dailySpent, piggyAt, piggyNow };
+// Streak day changes at midnight peninsular Spain time, wherever the phone is. en-CA formats as YYYY-MM-DD.
+const madridToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(now);
+
+// Opening the app: same day keeps it, the day after adds one, any gap restarts at 1.
+function nextStreak(streak, lastDay, today) {
+  if (lastDay === today) return streak;
+  return lastDay && addDays(lastDay, 1) === today ? streak + 1 : 1;
+}
+
+if (typeof module !== 'undefined') module.exports = { ymd, addDays, daysBetween, periodOf, quota, dailySpent, piggyAt, piggyNow, madridToday, nextStreak };

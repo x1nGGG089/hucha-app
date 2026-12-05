@@ -35,12 +35,15 @@ button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:14px;wid
 .modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal .card{width:100%;max-width:380px;text-align:center}
 .emoji{font-size:56px}
+.streak{background:var(--card);border-radius:12px;padding:8px 12px;font-weight:700;white-space:nowrap}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 
-<div class="top"><h1>Mis gastos</h1><button id="openSettings" aria-label="Ajustes">⚙️ Ajustes</button></div>
+<div class="top"><h1>Mis gastos</h1>
+  <div class="row" style="margin:0;align-items:center"><span id="streak" class="streak" hidden></span><button id="openSettings" aria-label="Ajustes">⚙️ Ajustes</button></div>
+</div>
 
 <form id="settings" class="card" hidden>
   <h2 id="settingsTitle">Ajustes</h2>
@@ -198,6 +201,12 @@ function render() {
   const t = today(), p = periodOf(t, s.payday);
   $('main').hidden = false;
   $('openSettings').hidden = false;
+
+  const md = madridToday(), st = nextStreak(s.streak || 0, s.streakDay, md);
+  if (md !== s.streakDay) { s.streak = st; s.streakDay = md; save(); }
+  $('streak').hidden = false;
+  $('streak').textContent = `🔥 ${st}`;
+  $('streak').setAttribute('aria-label', `Racha de ${st} ${st === 1 ? 'día' : 'días'}`);
 
   const left = quota(s, t) - dailySpent(s, t);
   $('left').textContent = eur(left);

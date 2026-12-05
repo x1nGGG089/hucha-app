@@ -21,4 +21,14 @@ near(L.piggyNow(s, '2026-11-03'), 166.67 + 666.67 - 1000); // negative allowed
 near(L.piggyNow(s, '2026-11-03'), -166.67);
 near(L.piggyAt(s, '2026-12-01', '2026-12-01'), 20000 - 1400 - 100); // full period, no other spends
 
+// Streak
+assert.strictEqual(L.nextStreak(0, undefined, '2026-12-05'), 1);   // first open
+assert.strictEqual(L.nextStreak(4, '2026-12-05', '2026-12-05'), 4); // same day
+assert.strictEqual(L.nextStreak(4, '2026-12-04', '2026-12-05'), 5); // next day
+assert.strictEqual(L.nextStreak(4, '2026-12-03', '2026-12-05'), 1); // missed a day
+assert.strictEqual(L.nextStreak(9, '2026-12-31', '2027-01-01'), 10); // year change
+// 23:30 UTC on 5 Dec is already 6 Dec in Madrid (UTC+1), but still 5 Dec in Canarias.
+assert.strictEqual(L.madridToday(new Date('2026-12-05T23:30:00Z')), '2026-12-06');
+assert.strictEqual(L.madridToday(new Date('2026-07-05T22:30:00Z')), '2026-07-06'); // summer UTC+2
+
 console.log('OK');

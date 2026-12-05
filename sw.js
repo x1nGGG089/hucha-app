@@ -1,5 +1,5 @@
 // Cache-first: the app works fully offline. Bump VERSION after changing any file so phones get the update.
-const VERSION = 'hucha-v1';
+const VERSION = 'hucha-v2';
 const FILES = ['./', 'index.html', 'logic.js', 'manifest.json', 'icon.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
